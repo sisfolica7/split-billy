@@ -1,0 +1,10 @@
+{
+  "name": "split-billy",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Scan a bill, tap who ate what, see who owes what.",
+  "engines": {
+    "node": ">=18"
+  },
+  "type": "module"
+}

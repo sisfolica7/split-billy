@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="theme-color" content="#0a0e13">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Split Billy</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0a0e13;--panel:#111821;--panel2:#18212d;--line:#243142;--ink:#e8eef6;--mute:#8696aa;--blue:#3d8bff;--blue2:#9cc4ff;--hot:#ff5d73;--ok:#5fd39a}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow:hidden;height:100dvh;display:grid;place-items:center;background-image:linear-gradient(#1a2330 1px,transparent 1px),linear-gradient(90deg,#1a2330 1px,transparent 1px);background-size:44px 44px}
+#app{width:100%;max-width:400px;height:100dvh;overflow-y:auto;overflow-x:hidden;display:flex;flex-direction:column;background:var(--bg);position:relative;scrollbar-width:none}
+#app::-webkit-scrollbar{display:none}
+#app main{flex:1;padding-bottom:24px}
+@media(min-width:500px){body{padding:24px}#app{height:min(860px,calc(100dvh - 48px));border-radius:44px;border:10px solid #1c2531;box-shadow:0 0 0 1px #2c3849,0 40px 120px -30px #3d8bff55}}
+body::before{content:"";position:fixed;inset:0;background:radial-gradient(ellipse at 50% 0,transparent 0,var(--bg) 75%);pointer-events:none;z-index:-1}
+h1,h2,h3{font-family:"Space Grotesk",Inter,sans-serif;font-weight:700;line-height:1.05;margin:0}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;min-height:44px;border-radius:12px;border:1.5px solid var(--line);background:var(--panel2);padding:0 16px;font-weight:600}
+button:hover:not(:disabled){border-color:var(--blue)}
+button:disabled{opacity:.4;cursor:default}
+:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+input,select{font-size:16px;min-height:40px;border:1.5px solid transparent;border-radius:8px;background:transparent;padding:0 8px;width:100%}
+input:hover,input:focus,select:hover{border-color:var(--line);background:var(--panel2)}
+.num{font-family:"JetBrains Mono",ui-monospace,monospace;font-variant-numeric:tabular-nums}
+.wrap{padding:0 18px}
+.panel{background:var(--panel);border:1.5px solid var(--line);border-radius:18px;padding:20px}
+.ttl{font-size:30px;margin:8px 0 6px}
+.sub{color:var(--mute);margin:0 0 20px;font-size:17px}
+.hint{font-size:14px;color:var(--mute);margin:8px 0 0}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div id="app">
+
+<style>
+nav{display:flex;align-items:center;gap:12px;padding:18px 0 8px}
+.logo{display:flex;align-items:center;gap:10px;font:700 22px "Space Grotesk",sans-serif}
+.logo b{width:34px;height:34px;border-radius:10px;background:var(--blue);display:grid;place-items:center;color:#06101f;font-size:18px}
+#steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:14px 0 22px;padding:0;list-style:none}
+#steps button{width:100%;font-size:13px!important;display:flex;flex-direction:column;align-items:flex-start;gap:6px;padding:10px 4px 0;border:0;border-top:3px solid var(--line);border-radius:0;background:transparent;color:var(--mute);font-size:14px;min-height:52px;text-align:left}
+#steps button i{font:500 12px "JetBrains Mono",monospace;font-style:normal}
+#steps button.done{border-top-color:#3d8bff88;color:var(--ink)}
+#steps button[aria-current=step]{border-top-color:var(--blue);color:var(--blue2)}
+</style>
+<div class="wrap">
+  <nav><div class="logo"><b>÷</b>Split Billy</div></nav>
+  <ol id="steps"></ol>
+</div>
+
+<style>
+.scanner{position:relative;width:min(230px,62%);aspect-ratio:3/4;border-radius:20px;border:1.5px solid var(--line);background:var(--panel) center/cover;overflow:hidden;margin:6px auto 28px;box-shadow:0 0 0 6px #3d8bff14,0 30px 80px -30px #3d8bff66}
+.scanner svg{position:absolute;inset:18% 22%;width:56%;height:64%}
+.scanner .beam{position:absolute;left:0;right:0;height:3px;background:var(--blue);box-shadow:0 0 24px 6px #3d8bffaa;animation:scan 2.4s ease-in-out infinite alternate}
+@keyframes scan{from{top:8%}to{top:90%}}
+.corner{position:absolute;width:26px;height:26px;border:3px solid var(--blue)}
+.c1{top:10px;left:10px;border-right:0;border-bottom:0}.c2{top:10px;right:10px;border-left:0;border-bottom:0}.c3{bottom:10px;left:10px;border-right:0;border-top:0}.c4{bottom:10px;right:10px;border-left:0;border-top:0}
+#up{text-align:center}
+label.up{display:inline-flex;align-items:center;gap:10px;background:var(--blue);color:#06101f;border-radius:14px;padding:0 28px;min-height:58px;font:700 18px "Space Grotesk",sans-serif;cursor:pointer;box-shadow:0 10px 30px -10px #3d8bffaa}
+label.up:focus-within{outline:2px solid var(--blue2);outline-offset:3px}
+label.up input,label.re input{position:absolute;opacity:0;width:1px;height:1px}
+#status{min-height:1.5em;margin:18px 0 0;font-weight:600;color:var(--blue2)}
+#status.err{color:var(--hot)}
+#up.busy label.up{opacity:.5;pointer-events:none}
+.link{background:none;border:0;color:var(--mute);text-decoration:underline;font-weight:500}
+/* bill review */
+.ph{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.thumb{width:52px;height:52px;border-radius:10px;background:var(--panel2) center/cover;border:1.5px solid var(--line);flex:none}
+.lbl{font-size:13px;color:var(--mute);margin:0}
+#merchant{font:700 22px "Space Grotesk",sans-serif;padding:0 6px;margin-left:-6px}
+#cur{width:auto;border-color:var(--line)}
+label.re{display:inline-flex;align-items:center;min-height:40px;padding:0 12px;border:1.5px solid var(--line);border-radius:10px;font-size:14px;font-weight:600;color:var(--mute);cursor:pointer}
+label.re:focus-within{outline:2px solid var(--blue)}
+#edit{list-style:none;margin:12px 0 0;padding:0}
+#edit li{display:grid;grid-template-columns:minmax(0,1fr) 8.5em 40px;gap:6px;align-items:center;padding:4px 0;border-top:1px solid var(--line)}
+#edit .pr{text-align:right}
+#edit .del{min-height:40px;padding:0;border:0;background:transparent;color:var(--mute)}
+.add{margin-top:10px;width:100%;border-style:dashed;background:transparent;color:var(--mute)}
+.extras{display:grid;grid-template-columns:minmax(0,1fr) 8.5em 40px;gap:2px 6px;align-items:center;margin-top:14px;padding-top:12px;border-top:1px dashed var(--line);color:var(--mute)}
+.extras input{text-align:right;color:var(--ink)}
+.tot{display:flex;justify-content:space-between;align-items:baseline;border-top:1px dashed var(--line);margin-top:12px;padding-top:14px;font:700 20px "Space Grotesk",sans-serif}
+.tot .num{font-size:26px;color:var(--blue2)}
+#check{font-size:14px;margin:8px 0 0;color:var(--mute)}
+#check.warn{color:var(--hot);font-weight:600}#check.ok{color:var(--ok)}
+</style>
+<main class="wrap">
+<section id="s1">
+  <div id="up">
+    <div class="scanner" id="scanner">
+      <svg viewBox="0 0 60 80" fill="none" stroke="#3d8bff" stroke-width="2" id="glyph"><path d="M4 2h52v74l-6-4-6 4-7-4-7 4-6-4-6 4-7-4-7 4z"/><path d="M12 16h36M12 26h28M12 34h32M12 42h20M12 58h36" opacity=".6"/></svg>
+      <span class="corner c1"></span><span class="corner c2"></span><span class="corner c3"></span><span class="corner c4"></span>
+      <div class="beam"></div>
+    </div>
+    <h1 class="ttl">Upload a bill. Billy does the maths.</h1>
+    <p class="sub">Snap any receipt — Billy reads every item, tax and service charge for you.</p>
+    <label class="up"><input type="file" id="file" accept="image/*"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M12 16V4M6 10l6-6 6 6M4 20h16"/></svg>Upload a bill</label>
+    <p id="status" role="status"></p>
+    <button id="manual" class="link" hidden>Type the bill in myself instead</button>
+  </div>
+  <div id="review" hidden>
+    <h1 class="ttl">Check the bill</h1>
+    <p class="sub">Billy filled this in from your photo. Tap anything to fix it.</p>
+    <div class="panel">
+      <div class="ph"><div class="thumb" id="thumb"></div><div style="flex:1"><p class="lbl">Place</p><input id="merchant" aria-label="Place name" placeholder="Untitled bill"></div><select id="cur" aria-label="Currency"></select></div>
+      <ul id="edit"></ul>
+      <button class="add" id="additem">+ Add a missed item</button>
+      <div class="extras">
+        <label for="tax">Tax</label><input id="tax" class="num" type="number" inputmode="decimal" step="any" min="0"><span></span>
+        <label for="service">Service &amp; fees</label><input id="service" class="num" type="number" inputmode="decimal" step="any" min="0"><span></span>
+        <label for="discount">Discount</label><input id="discount" class="num" type="number" inputmode="decimal" step="any" min="0"><span></span>
+      </div>
+      <div class="tot"><span>Total</span><span class="num" id="grand"></span></div>
+      <p id="check"></p>
+    </div>
+    <p style="text-align:center;margin-top:16px"><label class="re"><input type="file" id="file2" accept="image/*">Scan a different bill</label></p>
+  </div>
+</section>
+
+<style>
+#people{display:grid;gap:8px}
+.pp{display:flex;align-items:center;gap:4px;border:1.5px solid var(--line);border-radius:14px;background:var(--panel2);padding:4px}
+.pp .ic{min-height:48px;width:48px;padding:0;border:0;border-radius:12px;font-size:28px;background:var(--panel)}
+.pp input{flex:1;min-height:44px;font-size:17px;font-weight:600}
+.pp .x{border:0;min-height:44px;width:44px;padding:0;color:var(--mute);background:transparent;font-size:22px}
+.addp{display:flex;gap:8px;margin-top:12px}
+.addp input{border-color:var(--line);background:var(--panel2);min-height:48px;padding:0 14px}
+.addp button{background:var(--blue);color:#06101f;border-color:var(--blue);flex:none;min-height:48px}
+.empty{text-align:center;color:var(--mute);padding:20px 0 6px;font-size:15px}
+.empty b{display:block;font-size:34px;letter-spacing:6px;margin-bottom:6px}
+</style>
+<section id="s2" hidden>
+  <h1 class="ttl">Who ate?</h1>
+  <p class="sub">Add everyone at the table. Each person gets a random icon — tap it to shuffle.</p>
+  <div class="panel">
+    <div id="people"></div>
+    <form class="addp" id="addp"><input id="newp" placeholder="Type a name" aria-label="Add a person" autocomplete="off"><button type="submit">Add</button></form>
+  </div>
+</section>
+
+<style>
+#prog{display:flex;align-items:center;gap:12px;margin-bottom:14px;font-size:14px;color:var(--mute)}
+#prog .bar{flex:1;height:6px;border-radius:3px;background:var(--line);overflow:hidden}
+#prog .bar i{display:block;height:100%;background:var(--blue);transition:width .25s}
+#assign{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.it{background:var(--panel);border:1.5px solid var(--line);border-radius:14px;padding:12px 14px}
+.it.none{border-color:#ff5d7366}
+.it .r1{display:flex;justify-content:space-between;gap:10px;font-weight:600}
+.it .r1 .num{color:var(--blue2);flex:none}
+.it .sh{font-size:13px;color:var(--mute);margin:2px 0 0;min-height:1.2em}
+.who{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.chip{min-height:40px;padding:0 12px 0 6px;border-radius:999px;font-size:14px;font-weight:500;background:transparent;display:inline-flex;align-items:center;gap:6px;color:var(--mute)}
+.chip span{font-size:20px;line-height:1;filter:grayscale(1);opacity:.55}
+.chip[aria-pressed=true]{background:#3d8bff22;border-color:var(--blue);color:var(--ink)}
+.chip[aria-pressed=true] span{filter:none;opacity:1}
+.mini{min-height:40px;padding:0 12px;border-radius:999px;font-size:13px;background:transparent;color:var(--mute)}
+</style>
+<section id="s3" hidden>
+  <h1 class="ttl">Who had what?</h1>
+  <p class="sub">Tap everyone who shared each item. Shared items are split evenly.</p>
+  <div id="prog"><div class="bar"><i id="progbar"></i></div><span id="progtxt"></span></div>
+  <ul id="assign"></ul>
+</section>
+
+<style>
+#summary{display:grid;gap:10px}
+.card{background:var(--panel);border:1.5px solid var(--line);border-radius:16px;padding:14px 16px}
+.card .top{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.card h3{font-size:19px;display:flex;align-items:center;gap:10px}
+.card h3 span{font-size:30px}
+.card .amt{font-size:24px;color:var(--blue2)}
+.card ul{margin:10px 0 0;padding:10px 0 0;list-style:none;font-size:14px;color:var(--mute);border-top:1px dashed var(--line)}
+.card li{display:flex;justify-content:space-between;gap:10px}
+.card.un{border-color:var(--hot)}.card.un .amt{color:var(--hot)}
+.big{display:flex;justify-content:space-between;align-items:baseline;padding:16px 18px;border-radius:16px;background:var(--blue);color:#06101f;margin-bottom:12px;font:700 18px "Space Grotesk",sans-serif}
+.big .num{font-size:28px}
+.acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
+#copy{background:var(--blue);border-color:var(--blue);color:#06101f}
+#copied{font-size:14px;color:var(--mute);align-self:center}
+#fallback{width:100%;min-height:150px;font:14px/1.4 "JetBrains Mono",monospace;border-radius:10px;border:1.5px solid var(--line);background:var(--panel2);color:var(--ink);padding:10px;margin-top:10px}
+</style>
+<section id="s4" hidden>
+  <h1 class="ttl">Who owes what</h1>
+  <p class="sub">Tax and service are shared by how much each person ordered.</p>
+  <div class="big"><span id="bigname">Total</span><span class="num" id="bigtot"></span></div>
+  <div id="summary"></div>
+  <div class="acts"><button id="copy">Copy summary</button><button id="newbill">Start a new bill</button><span id="copied" role="status"></span></div>
+  <textarea id="fallback" hidden aria-label="Summary text"></textarea>
+</section>
+</main>
+
+<style>
+footer{position:sticky;bottom:0;z-index:2;background:#0a0e13ee;backdrop-filter:blur(8px);border-top:1px solid var(--line);padding:12px 0 max(12px,env(safe-area-inset-bottom))}
+footer .wrap{display:flex;gap:10px;align-items:center}
+#next{margin-left:auto;background:var(--blue);border-color:var(--blue);color:#06101f;min-height:50px;padding:0 22px;font:700 16px "Space Grotesk",sans-serif}
+#back{min-height:50px}
+#why{font-size:13px;color:var(--mute)}
+</style>
+<footer id="foot" hidden><div class="wrap"><button id="back">← Back</button><span id="why"></span><button id="next">Next →</button></div></footer>
+</div>
+
+<script>
+{
+const $=s=>document.getElementById(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid=()=>Math.random().toString(36).slice(2,9);
+const ICONS=['🐒','🦊','🐼','🐸','🐙','🦉','🐢','🦄','🐝','🐧','🐨','🦁','🐳','🐌','🦖','🐱','🐶','🦦','🎀','🥄','🍴','🔑','🎈','🎸','🧲','🪁','🎩','🧸','🪀','⏰','🚲','🍩','🕶️','🧦','🎲','🪐'];
+const CURS={IDR:'id-ID',USD:'en-US',SGD:'en-SG',MYR:'ms-MY',EUR:'de-DE',GBP:'en-GB',JPY:'ja-JP',AUD:'en-AU',THB:'th-TH',PHP:'en-PH',KRW:'ko-KR',INR:'en-IN'};
+const ZERO=['IDR','JPY','KRW'];
+const STEPS=['Bill','People','Assign','Summary'];
+const NEXT=['Add people →','Assign items →','See summary →',''];
+$('cur').innerHTML=Object.keys(CURS).map(c=>`<option>${c}</option>`).join('');
+
+const blank=()=>({step:1,scanned:false,cur:'IDR',merchant:'',total:0,tax:0,service:0,discount:0,items:[],people:[]});
+let S=blank(),thumbURL='';
+const fmt=n=>{try{return new Intl.NumberFormat(CURS[S.cur]||'en-US',{style:'currency',currency:S.cur,maximumFractionDigits:ZERO.includes(S.cur)?0:2}).format(n||0)}catch(e){return (n||0).toFixed(2)}};
+const pickIcon=not=>{const used=S.people.map(p=>p.icon);const free=ICONS.filter(i=>!used.includes(i)&&i!==not);const pool=free.length?free:ICONS;return pool[Math.floor(Math.random()*pool.length)]};
+
+/* which steps can be opened */
+const canReach=n=>n===1||(S.scanned&&(n===2||S.people.length>0));
+function go(n){if(!canReach(n))return;S.step=n;render();$('app').scrollTo(0,0)}
+
+function renderSteps(){
+  $('steps').innerHTML=STEPS.map((t,i)=>{const n=i+1;const cls=n<S.step?'done':'';return `<li><button class="${cls}" data-n="${n}" ${n===S.step?'aria-current="step"':''} ${canReach(n)?'':'disabled'}><i>0${n}</i>${t}</button></li>`}).join('');
+}
+function renderFoot(){
+  const f=$('foot');f.hidden=!S.scanned;
+  $('back').style.visibility=S.step>1?'visible':'hidden';
+  const nx=$('next');nx.hidden=S.step===4;nx.textContent=NEXT[S.step-1];
+  const blocked=S.step===2&&!S.people.length;
+  nx.disabled=blocked;$('why').textContent=blocked?'Add at least one name':'';
+}
+function render(){
+  for(let i=1;i<=4;i++)$('s'+i).hidden=S.step!==i;
+  $('up').hidden=S.scanned;$('review').hidden=!S.scanned;
+  renderSteps();renderFoot();
+  if(S.step===1&&S.scanned)renderReview();
+  if(S.step===2)renderPeople();
+  if(S.step===3)renderAssign();
+  if(S.step===4)renderSummary();
+}
+
+/* step 1 */
+function renderReview(){
+  $('merchant').value=S.merchant||'';$('cur').value=S.cur;
+  ['tax','service','discount'].forEach(k=>$(k).value=S[k]||0);
+  $('thumb').style.backgroundImage=thumbURL?`url("${thumbURL}")`:'';
+  $('edit').innerHTML=S.items.map(it=>`<li data-id="${it.id}"><input class="nm" value="${esc(it.name)}" aria-label="Item name" placeholder="Item"><input class="pr num" type="number" inputmode="decimal" step="any" min="0" value="${esc(it.price)}" aria-label="Price"><button class="del" aria-label="Remove item">✕</button></li>`).join('');
+  updTotal();
+}
+function totals(){const sum=S.items.reduce((a,i)=>a+(+i.price||0),0);const extra=(+S.tax||0)+(+S.service||0)-(+S.discount||0);return{sum,extra,grand:sum+extra}}
+function updTotal(){
+  const g=totals().grand;$('grand').textContent=fmt(g);const ck=$('check');
+  if(S.total&&Math.abs(S.total-g)>Math.max(1,S.total*.005)){ck.className='warn';ck.textContent=`Printed total is ${fmt(S.total)} — something above may be misread.`}
+  else{ck.className=S.total?'ok':'';ck.textContent=S.total?'✓ Matches the printed total':''}
+}
+$('merchant').addEventListener('input',e=>S.merchant=e.target.value);
+$('cur').addEventListener('change',e=>{S.cur=e.target.value;updTotal()});
+['tax','service','discount'].forEach(k=>$(k).addEventListener('input',e=>{S[k]=+e.target.value||0;updTotal()}));
+$('edit').addEventListener('input',e=>{const it=S.items.find(i=>i.id===e.target.closest('li').dataset.id);if(!it)return;if(e.target.classList.contains('nm'))it.name=e.target.value;else it.price=+e.target.value||0;updTotal()});
+$('edit').addEventListener('click',e=>{const b=e.target.closest('.del');if(!b)return;const li=b.closest('li');S.items=S.items.filter(i=>i.id!==li.dataset.id);li.remove();updTotal()});
+$('additem').addEventListener('click',()=>{S.items.push({id:uid(),name:'',price:0,who:[]});renderReview();const ins=document.querySelectorAll('#edit .nm');ins[ins.length-1]?.focus()});
+
+/* step 2 */
+function renderPeople(){
+  $('people').innerHTML=S.people.map(p=>`<div class="pp" data-id="${p.id}"><button class="ic" aria-label="Shuffle icon for ${esc(p.name)}">${p.icon}</button><input value="${esc(p.name)}" aria-label="Name"><button class="x" aria-label="Remove ${esc(p.name)}">×</button></div>`).join('')||'<div class="empty"><b>🐒🥄🎀</b>No one yet — add the first name below.</div>';
+}
+$('addp').addEventListener('submit',e=>{e.preventDefault();const n=$('newp').value.trim();if(!n)return;S.people.push({id:uid(),name:n,icon:pickIcon()});$('newp').value='';renderPeople();renderSteps();renderFoot();$('newp').focus()});
+$('people').addEventListener('input',e=>{const p=S.people.find(x=>x.id===e.target.closest('.pp').dataset.id);if(p)p.name=e.target.value});
+$('people').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const p=S.people.find(x=>x.id===b.closest('.pp').dataset.id);if(!p)return;
+  if(b.classList.contains('ic')){p.icon=pickIcon(p.icon);b.textContent=p.icon}
+  else{S.people=S.people.filter(x=>x!==p);S.items.forEach(it=>it.who=it.who.filter(x=>x!==p.id));renderPeople();renderSteps();renderFoot()}});
+
+/* step 3 */
+const shareTxt=it=>{const w=it.who.filter(id=>S.people.some(p=>p.id===id));return w.length?(w.length>1?`${fmt((+it.price||0)/w.length)} each · ${w.length} people`:'One person'):'Nobody yet'};
+function renderAssign(){
+  $('assign').innerHTML=S.items.map(it=>`<li class="it${it.who.length?'':' none'}" data-id="${it.id}"><div class="r1"><span>${esc(it.name||'Unnamed item')}</span><span class="num">${fmt(it.price)}</span></div><p class="sh">${shareTxt(it)}</p>
+    <div class="who">${S.people.map(p=>`<button class="chip" data-p="${p.id}" aria-pressed="${it.who.includes(p.id)}"><span>${p.icon}</span>${esc(p.name)}</button>`).join('')}${S.people.length>1?'<button class="mini all">Everyone</button>':''}</div></li>`).join('');
+  updProg();
+}
+function updProg(){const done=S.items.filter(i=>i.who.length).length;const n=S.items.length;$('progbar').style.width=(n?done/n*100:0)+'%';$('progtxt').textContent=`${done} of ${n} items claimed`}
+$('assign').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const li=b.closest('.it');const it=S.items.find(i=>i.id===li.dataset.id);if(!it)return;
+  if(b.dataset.p){const on=it.who.includes(b.dataset.p);it.who=on?it.who.filter(x=>x!==b.dataset.p):[...it.who,b.dataset.p];b.setAttribute('aria-pressed',!on)}
+  else{const all=S.people.every(p=>it.who.includes(p.id));it.who=all?[]:S.people.map(p=>p.id);li.querySelectorAll('.chip').forEach(c=>c.setAttribute('aria-pressed',!all))}
+  li.classList.toggle('none',!it.who.length);li.querySelector('.sh').textContent=shareTxt(it);updProg()});
+
+/* step 4 */
+function calc(){
+  const sub={},lines={};S.people.forEach(p=>{sub[p.id]=0;lines[p.id]=[]});
+  let assigned=0,un=0;
+  S.items.forEach(it=>{const v=+it.price||0;const w=it.who.filter(id=>id in sub);if(!w.length){un+=v;return}
+    const sh=v/w.length;w.forEach(id=>{sub[id]+=sh;lines[id].push([(it.name||'Item')+(w.length>1?` ÷${w.length}`:''),sh])});assigned+=v});
+  const t=totals();const k=assigned?t.extra/assigned:0;
+  return{rows:S.people.map(p=>({p,s:sub[p.id],e:sub[p.id]*k,lines:lines[p.id]})),un,grand:t.grand};
+}
+function renderSummary(){
+  const c=calc();
+  $('bigname').textContent=S.merchant||'Total';$('bigtot').textContent=fmt(c.grand);
+  let h=c.rows.map(r=>`<div class="card"><div class="top"><h3><span>${r.p.icon}</span>${esc(r.p.name)}</h3><span class="amt num">${fmt(r.s+r.e)}</span></div>${r.lines.length?`<ul>${r.lines.map(([n,v])=>`<li><span>${esc(n)}</span><span class="num">${fmt(v)}</span></li>`).join('')}${r.e?`<li><span>Tax & service share</span><span class="num">${fmt(r.e)}</span></li>`:''}</ul>`:''}</div>`).join('');
+  if(c.un)h+=`<div class="card un"><div class="top"><h3>Not claimed yet</h3><span class="amt num">${fmt(c.un)}</span></div><ul><li><span>Go back to Assign to give these items an owner</span></li></ul></div>`;
+  $('summary').innerHTML=h;
+}
+function summaryText(){const c=calc();const L=[`${S.merchant||'Our bill'} — ${fmt(c.grand)} (split with Split Billy)`,''];
+  c.rows.forEach(r=>L.push(`${r.p.icon} ${r.p.name}: ${fmt(r.s+r.e)}`));if(c.un)L.push(`Not claimed: ${fmt(c.un)}`);return L.join('\n')}
+$('copy').addEventListener('click',async()=>{const t=summaryText();try{await navigator.clipboard.writeText(t);$('copied').textContent='Copied — paste it in the group chat.';$('fallback').hidden=true}catch(e){$('fallback').hidden=false;$('fallback').value=t;$('fallback').select();$('copied').textContent='Copy the text below.'}});
+$('newbill').addEventListener('click',()=>{const people=S.people;S=blank();S.people=people;if(thumbURL)URL.revokeObjectURL(thumbURL);thumbURL='';$('scanner').style.backgroundImage='';$('glyph').style.display='';setStatus('');$('manual').hidden=true;$('copied').textContent='';$('fallback').hidden=true;render();$('app').scrollTo(0,0)});
+
+/* nav */
+$('steps').addEventListener('click',e=>{const b=e.target.closest('button');if(b)go(+b.dataset.n)});
+$('back').addEventListener('click',()=>go(S.step-1));
+$('next').addEventListener('click',()=>go(S.step+1));
+
+/* scanning */
+const setStatus=(t,err)=>{$('status').textContent=t;$('status').className=err?'err':''};
+async function shrink(file){
+  try{const bm=await createImageBitmap(file);const k=Math.min(1,1600/Math.max(bm.width,bm.height));const cv=document.createElement('canvas');cv.width=Math.round(bm.width*k);cv.height=Math.round(bm.height*k);cv.getContext('2d').drawImage(bm,0,0,cv.width,cv.height);
+    return await new Promise(r=>cv.toBlob(b=>r(b||file),'image/jpeg',.85))}catch(e){return file}
+}
+
+let busy=false;
+const fail=t=>{setStatus(t,1);$('manual').hidden=false};
+async function scan(file){
+  if(busy||!file)return;busy=true;
+  if(S.scanned){S.scanned=false;render()}
+  $('up').classList.add('busy');$('manual').hidden=true;
+  try{
+    if(thumbURL)URL.revokeObjectURL(thumbURL);
+    thumbURL=URL.createObjectURL(file);$('scanner').style.backgroundImage=`url("${thumbURL}")`;$('glyph').style.display='none';
+    setStatus('Billy is reading your bill…');
+    const blob=await shrink(file);
+    const b64=await new Promise((ok,no)=>{const fr=new FileReader();fr.onload=()=>ok(String(fr.result).split(',')[1]);fr.onerror=no;fr.readAsDataURL(blob)});
+    const res=await fetch('/api/scan',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({image:b64,type:blob.type||'image/jpeg'})});
+    if(res.status===429)return fail('Daily scan limit reached — try again tomorrow, or type the bill in.');
+    if(res.status===503)return fail('Billy is busy right now (free daily quota may be used up). Try again later, or type the bill in.');
+    if(res.status===415)return fail('That photo format isn\u2019t supported — try a JPG or PNG.');
+    if(!res.ok)throw new Error('scan '+res.status);
+    const r=await res.json();
+    const items=Array.isArray(r?.items)?r.items.filter(i=>i&&i.name):[];
+    if(!items.length)return fail('Billy couldn\u2019t find any items. Try a sharper, flatter photo.');
+    S.merchant=String(r.merchant||'');
+    if(r.currency&&CURS[String(r.currency).toUpperCase()])S.cur=String(r.currency).toUpperCase();
+    S.items=items.map(i=>({id:uid(),name:String(i.name),price:+i.price||0,who:[]}));
+    S.tax=+r.tax||0;S.service=+r.service||0;S.discount=Math.abs(+r.discount||0);S.total=+r.total||0;
+    S.scanned=true;S.step=1;setStatus('');render();$('app').scrollTo(0,0);
+  }catch(e){
+    fail('Billy couldn\u2019t read that photo. Try again with a clearer shot.');
+  }finally{busy=false;$('up').classList.remove('busy');$('file').value='';$('file2').value=''}
+}
+$('file').addEventListener('change',e=>scan(e.target.files[0]));
+$('file2').addEventListener('change',e=>scan(e.target.files[0]));
+['dragover','dragenter'].forEach(t=>document.addEventListener(t,e=>e.preventDefault()));
+document.addEventListener('drop',e=>{e.preventDefault();if(S.step===1)scan(e.dataTransfer.files[0])});
+addEventListener('paste',e=>{const f=[...(e.clipboardData?.files||[])].find(f=>f.type.startsWith('image/'));if(f&&S.step===1&&!S.scanned)scan(f)});
+$('manual').addEventListener('click',()=>{S.scanned=true;S.items=[{id:uid(),name:'',price:0,who:[]}];render()});
+
+/* boot */
+render();
+}
+</script>
+</body>
+</html>
