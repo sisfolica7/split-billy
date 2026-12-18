@@ -162,10 +162,20 @@ label.re:focus-within{outline:2px solid var(--blue)}
 .chip[aria-pressed=true]{background:#3d8bff22;border-color:var(--blue);color:var(--ink)}
 .chip[aria-pressed=true] span{filter:none;opacity:1}
 .mini{min-height:40px;padding:0 12px;border-radius:999px;font-size:13px;background:transparent;color:var(--mute)}
+.mini.adjb[aria-expanded=true]{border-color:var(--blue);color:var(--blue2)}
+.adj{margin-top:10px;padding:10px;border-radius:12px;background:var(--panel2);display:grid;gap:6px}
+.ar{display:grid;grid-template-columns:minmax(0,1fr) 36px 28px 36px 3.2em;gap:6px;align-items:center;font-size:14px}
+.ar .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ar button{min-height:36px;width:36px;padding:0;border-radius:10px;font-size:18px}
+.ar b{text-align:center;font-size:15px}
+.ar .fr{text-align:right;color:var(--blue2);font-weight:600}
+.ar .am{grid-column:1/-1;text-align:right;color:var(--mute);font-size:12px;margin-top:-6px}
+.adj .ft{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12px;color:var(--mute)}
+.presets{display:flex;flex-wrap:wrap;gap:6px}
 </style>
 <section id="s3" hidden>
   <h1 class="ttl">Who had what?</h1>
-  <p class="sub">Tap everyone who shared each item. Shared items are split evenly.</p>
+  <p class="sub">Tap everyone who shared each item. Shared items split evenly — tap “Adjust split” for 1/2, 1/3 and more.</p>
   <div id="prog"><div class="bar"><i id="progbar"></i></div><span id="progtxt"></span></div>
   <ul id="assign"></ul>
 </section>
@@ -184,6 +194,17 @@ label.re:focus-within{outline:2px solid var(--blue)}
 .big .num{font-size:28px}
 .acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
 #copy{background:var(--blue);border-color:var(--blue);color:#06101f}
+.pay{margin-top:12px;background:var(--panel);border:1.5px solid var(--line);border-radius:16px;padding:0 16px}
+.pay summary{cursor:pointer;min-height:52px;display:flex;align-items:center;justify-content:space-between;font:700 17px "Space Grotesk",sans-serif;list-style:none}
+.pay summary::-webkit-details-marker{display:none}
+.pay summary small{font:500 13px Inter,sans-serif;color:var(--mute)}
+.pay summary::after{content:"+";font-size:22px;color:var(--mute)}
+.pay[open] summary::after{content:"–"}
+.pay .f{display:grid;gap:10px;padding-bottom:16px}
+.pay label{display:grid;gap:4px;font-size:13px;color:var(--mute)}
+.pay input,.pay select{border-color:var(--line);background:var(--panel2);color:var(--ink);min-height:44px;padding:0 12px}
+.tagp{font:600 12px Inter,sans-serif;color:var(--ok);margin-left:2px}
+.payto{margin-top:10px;font-size:14px;color:var(--mute)}
 #copied{font-size:14px;color:var(--mute);align-self:center}
 #fallback{width:100%;min-height:150px;font:14px/1.4 "JetBrains Mono",monospace;border-radius:10px;border:1.5px solid var(--line);background:var(--panel2);color:var(--ink);padding:10px;margin-top:10px}
 </style>
@@ -192,6 +213,15 @@ label.re:focus-within{outline:2px solid var(--blue)}
   <p class="sub">Tax and service are shared by how much each person ordered.</p>
   <div class="big"><span id="bigname">Total</span><span class="num" id="bigtot"></span></div>
   <div id="summary"></div>
+  <details class="pay" id="pay"><summary><span>Payment details <small>optional</small></span></summary>
+    <div class="f">
+      <label>Who paid the bill / pay to<select id="payto"></select></label>
+      <label>Bank or e-wallet<input id="paymethod" placeholder="e.g. BCA, GoPay, OVO" autocomplete="off"></label>
+      <label>Account or phone number<input id="payacct" inputmode="numeric" autocomplete="off"></label>
+      <label>Account name<input id="payname" placeholder="a.n." autocomplete="off"></label>
+      <label>Note<input id="paynote" placeholder="e.g. Transfer by tonight ya" autocomplete="off"></label>
+    </div>
+  </details>
   <div class="acts"><button id="copy">Copy summary</button><button id="newbill">Start a new bill</button><span id="copied" role="status"></span></div>
   <textarea id="fallback" hidden aria-label="Summary text"></textarea>
 </section>
@@ -219,7 +249,9 @@ const STEPS=['Bill','People','Assign','Summary'];
 const NEXT=['Add people →','Assign items →','See summary →',''];
 $('cur').innerHTML=Object.keys(CURS).map(c=>`<option>${c}</option>`).join('');
 
-const blank=()=>({step:1,scanned:false,cur:'IDR',merchant:'',total:0,tax:0,service:0,discount:0,items:[],people:[]});
+const loadPay=()=>{try{return{to:'',method:'',acct:'',name:'',note:'',...JSON.parse(localStorage.getItem('billy-pay')||'{}')}}catch(e){return{to:'',method:'',acct:'',name:'',note:''}}};
+const savePay=()=>{try{localStorage.setItem('billy-pay',JSON.stringify(S.pay))}catch(e){}};
+const blank=()=>({step:1,scanned:false,cur:'IDR',merchant:'',total:0,tax:0,service:0,discount:0,items:[],people:[],pay:loadPay()});
 let S=blank(),thumbURL='';
 const fmt=n=>{try{return new Intl.NumberFormat(CURS[S.cur]||'en-US',{style:'currency',currency:S.cur,maximumFractionDigits:ZERO.includes(S.cur)?0:2}).format(n||0)}catch(e){return (n||0).toFixed(2)}};
 const pickIcon=not=>{const used=S.people.map(p=>p.icon);const free=ICONS.filter(i=>!used.includes(i)&&i!==not);const pool=free.length?free:ICONS;return pool[Math.floor(Math.random()*pool.length)]};
@@ -280,38 +312,91 @@ $('people').addEventListener('click',e=>{const b=e.target.closest('button');if(!
   else{S.people=S.people.filter(x=>x!==p);S.items.forEach(it=>it.who=it.who.filter(x=>x!==p.id));renderPeople();renderSteps();renderFoot()}});
 
 /* step 3 */
-const shareTxt=it=>{const w=it.who.filter(id=>S.people.some(p=>p.id===id));return w.length?(w.length>1?`${fmt((+it.price||0)/w.length)} each · ${w.length} people`:'One person'):'Nobody yet'};
+/* portions: each person in an item has a portion count (default 1); their share = portion / total portions */
+const gcd=(a,b)=>b?gcd(b,a%b):a;
+const pName=id=>S.people.find(p=>p.id===id)?.name||'';
+const members=it=>it.who.filter(id=>S.people.some(p=>p.id===id));
+const wOf=(it,id)=>Math.min(12,Math.max(1,(it.w&&it.w[id])||1));
+const isCustom=it=>members(it).some(id=>wOf(it,id)!==1);
+function portions(it){const m=members(it);const tot=m.reduce((a,id)=>a+wOf(it,id),0);
+  return m.map(id=>{const w=wOf(it,id),g=gcd(w,tot);return{id,w,frac:`${w/g}/${tot/g}`,amt:(+it.price||0)*w/tot}})}
+const shareTxt=it=>{const ps=portions(it);if(!ps.length)return 'Nobody yet';if(ps.length===1)return 'One person';
+  return isCustom(it)?ps.map(q=>`${pName(q.id)} ${q.frac}`).join(' · '):`${fmt((+it.price||0)/ps.length)} each · ${ps.length} people`};
+const openAdj=new Set();
+// quick presets for the most common uneven splits, based on how many people share the item
+const presets=n=>n===2?[['1/2 + 1/2',[1,1]],['2/3 + 1/3',[2,1]],['3/4 + 1/4',[3,1]]]:n===3?[['Equal',[1,1,1]],['1/2 + 1/4 + 1/4',[2,1,1]]]:n===4?[['Equal',[1,1,1,1]],['1/2 + rest',[3,1,1,1]]]:[];
+function adjPanel(it){const ps=portions(it);
+  return `<div class="adj">${ps.map(q=>{const p=S.people.find(x=>x.id===q.id);return `<div class="ar" data-p="${q.id}"><span class="nm">${p.icon} ${esc(p.name)}</span><button class="mn" aria-label="Smaller portion for ${esc(p.name)}" ${q.w<=1?'disabled':''}>−</button><b class="num">${q.w}</b><button class="pl" aria-label="Bigger portion for ${esc(p.name)}">+</button><span class="fr num">${q.frac}</span><span class="am num">${fmt(q.amt)}</span></div>`}).join('')}
+    <div class="presets">${presets(ps.length).map(([t,ws],i)=>`<button class="mini pre" data-i="${i}">${t}</button>`).join('')}</div>
+    <div class="ft"><span>Tap + to give someone a bigger portion.</span>${isCustom(it)?'<button class="mini eq">Reset to equal</button>':''}</div></div>`}
+function itemHTML(it){const m=members(it);const open=openAdj.has(it.id)&&m.length>1;
+  return `<li class="it${m.length?'':' none'}" data-id="${it.id}"><div class="r1"><span>${esc(it.name||'Unnamed item')}</span><span class="num">${fmt(it.price)}</span></div><p class="sh">${esc(shareTxt(it))}</p>
+    <div class="who">${S.people.map(p=>`<button class="chip" data-p="${p.id}" aria-pressed="${it.who.includes(p.id)}"><span>${p.icon}</span>${esc(p.name)}</button>`).join('')}${S.people.length>1?'<button class="mini all">Everyone</button>':''}${m.length>1?`<button class="mini adjb" aria-expanded="${open}">${isCustom(it)?'Uneven split':'Adjust split'}</button>`:''}</div>${open?adjPanel(it):''}</li>`}
 function renderAssign(){
-  $('assign').innerHTML=S.items.map(it=>`<li class="it${it.who.length?'':' none'}" data-id="${it.id}"><div class="r1"><span>${esc(it.name||'Unnamed item')}</span><span class="num">${fmt(it.price)}</span></div><p class="sh">${shareTxt(it)}</p>
-    <div class="who">${S.people.map(p=>`<button class="chip" data-p="${p.id}" aria-pressed="${it.who.includes(p.id)}"><span>${p.icon}</span>${esc(p.name)}</button>`).join('')}${S.people.length>1?'<button class="mini all">Everyone</button>':''}</div></li>`).join('');
+  $('assign').innerHTML=S.items.map(itemHTML).join('');
   updProg();
 }
 function updProg(){const done=S.items.filter(i=>i.who.length).length;const n=S.items.length;$('progbar').style.width=(n?done/n*100:0)+'%';$('progtxt').textContent=`${done} of ${n} items claimed`}
 $('assign').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const li=b.closest('.it');const it=S.items.find(i=>i.id===li.dataset.id);if(!it)return;
-  if(b.dataset.p){const on=it.who.includes(b.dataset.p);it.who=on?it.who.filter(x=>x!==b.dataset.p):[...it.who,b.dataset.p];b.setAttribute('aria-pressed',!on)}
-  else{const all=S.people.every(p=>it.who.includes(p.id));it.who=all?[]:S.people.map(p=>p.id);li.querySelectorAll('.chip').forEach(c=>c.setAttribute('aria-pressed',!all))}
-  li.classList.toggle('none',!it.who.length);li.querySelector('.sh').textContent=shareTxt(it);updProg()});
+  it.w=it.w||{};const row=b.closest('.ar');
+  if(b.classList.contains('chip')){const id=b.dataset.p;const on=it.who.includes(id);it.who=on?it.who.filter(x=>x!==id):[...it.who,id];if(on)delete it.w[id]}
+  else if(b.classList.contains('all')){const all=S.people.every(p=>it.who.includes(p.id));it.who=all?[]:S.people.map(p=>p.id);if(all)it.w={}}
+  else if(b.classList.contains('adjb')){openAdj.has(it.id)?openAdj.delete(it.id):openAdj.add(it.id)}
+  else if(row&&b.classList.contains('pl')){it.w[row.dataset.p]=wOf(it,row.dataset.p)+1}
+  else if(row&&b.classList.contains('mn')){it.w[row.dataset.p]=wOf(it,row.dataset.p)-1}
+  else if(b.classList.contains('eq')){it.w={}}
+  else if(b.classList.contains('pre')){const ws=presets(members(it).length)[+b.dataset.i][1];members(it).forEach((id,i)=>it.w[id]=ws[i])}
+  // redraw just this item, keeping focus on the same control
+  const key=[...li.querySelectorAll('button')].indexOf(b);
+  const tmp=document.createElement('template');tmp.innerHTML=itemHTML(it).trim();const nl=tmp.content.firstElementChild;li.replaceWith(nl);
+  const nb=nl.querySelectorAll('button')[key];if(nb&&!nb.disabled)nb.focus({preventScroll:true});
+  updProg()});
 
 /* step 4 */
 function calc(){
   const sub={},lines={};S.people.forEach(p=>{sub[p.id]=0;lines[p.id]=[]});
   let assigned=0,un=0;
-  S.items.forEach(it=>{const v=+it.price||0;const w=it.who.filter(id=>id in sub);if(!w.length){un+=v;return}
-    const sh=v/w.length;w.forEach(id=>{sub[id]+=sh;lines[id].push([(it.name||'Item')+(w.length>1?` ÷${w.length}`:''),sh])});assigned+=v});
+  S.items.forEach(it=>{const v=+it.price||0;const ps=portions(it);if(!ps.length){un+=v;return}
+    const cu=isCustom(it);
+    ps.forEach(q=>{sub[q.id]+=q.amt;lines[q.id].push([(it.name||'Item')+(ps.length>1?(cu?` (${q.frac})`:` ÷${ps.length}`):''),q.amt])});assigned+=v});
   const t=totals();const k=assigned?t.extra/assigned:0;
   return{rows:S.people.map(p=>({p,s:sub[p.id],e:sub[p.id]*k,lines:lines[p.id]})),un,grand:t.grand};
 }
 function renderSummary(){
   const c=calc();
   $('bigname').textContent=S.merchant||'Total';$('bigtot').textContent=fmt(c.grand);
-  let h=c.rows.map(r=>`<div class="card"><div class="top"><h3><span>${r.p.icon}</span>${esc(r.p.name)}</h3><span class="amt num">${fmt(r.s+r.e)}</span></div>${r.lines.length?`<ul>${r.lines.map(([n,v])=>`<li><span>${esc(n)}</span><span class="num">${fmt(v)}</span></li>`).join('')}${r.e?`<li><span>Tax & service share</span><span class="num">${fmt(r.e)}</span></li>`:''}</ul>`:''}</div>`).join('');
+  const payer=S.people.find(p=>p.id===S.pay.to);
+  let h=c.rows.map(r=>`<div class="card"><div class="top"><h3><span>${r.p.icon}</span>${esc(r.p.name)}${payer&&payer.id===r.p.id?'<span class="tagp">paid the bill</span>':''}</h3><span class="amt num">${fmt(r.s+r.e)}</span></div>${r.lines.length?`<ul>${r.lines.map(([n,v])=>`<li><span>${esc(n)}</span><span class="num">${fmt(v)}</span></li>`).join('')}${r.e?`<li><span>Tax & service share</span><span class="num">${fmt(r.e)}</span></li>`:''}</ul>`:''}</div>`).join('');
   if(c.un)h+=`<div class="card un"><div class="top"><h3>Not claimed yet</h3><span class="amt num">${fmt(c.un)}</span></div><ul><li><span>Go back to Assign to give these items an owner</span></li></ul></div>`;
+  if(payer&&c.rows.length>1)h+=`<p class="payto">Everyone else transfers their share to ${payer.icon} ${esc(payer.name)}.</p>`;
   $('summary').innerHTML=h;
+  renderPay();
 }
-function summaryText(){const c=calc();const L=[`${S.merchant||'Our bill'} — ${fmt(c.grand)} (split with Split Billy)`,''];
-  c.rows.forEach(r=>L.push(`${r.p.icon} ${r.p.name}: ${fmt(r.s+r.e)}`));if(c.un)L.push(`Not claimed: ${fmt(c.un)}`);return L.join('\n')}
+/* payment details (optional; remembered on this phone for next time) */
+function renderPay(){
+  const P=S.pay;const valid=S.people.some(p=>p.id===P.to);
+  $('payto').innerHTML=`<option value="">Choose a person</option>`+S.people.map(p=>`<option value="${p.id}" ${p.id===P.to?'selected':''}>${p.icon} ${esc(p.name)}</option>`).join('');
+  if(!valid)$('payto').value='';
+  $('paymethod').value=P.method||'';$('payacct').value=P.acct||'';$('payname').value=P.name||'';$('paynote').value=P.note||'';
+  if(P.method||P.acct||P.to)$('pay').open=true;
+}
+$('payto').addEventListener('change',e=>{S.pay.to=e.target.value;savePay();renderSummary()});
+[['paymethod','method'],['payacct','acct'],['payname','name'],['paynote','note']].forEach(([id,k])=>$(id).addEventListener('input',e=>{S.pay[k]=e.target.value;savePay()}));
+function summaryText(){const c=calc();const P=S.pay;const payer=S.people.find(p=>p.id===P.to);
+  const L=[`${S.merchant||'Our bill'} — ${fmt(c.grand)}`,''];
+  c.rows.forEach(r=>L.push(`${r.p.icon} ${r.p.name}: ${fmt(r.s+r.e)}${payer&&payer.id===r.p.id?' (paid the bill)':''}`));
+  if(c.un)L.push(`Not claimed: ${fmt(c.un)}`);
+  const acct=[P.method,P.acct].map(x=>(x||'').trim()).filter(Boolean).join(' ');
+  if(payer||acct||(P.name||'').trim()||(P.note||'').trim()){
+    L.push('',`💸 Transfer to${payer?' '+payer.name:''}:`);
+    if(acct)L.push(acct);
+    if((P.name||'').trim())L.push(`a.n. ${P.name.trim()}`);
+    if((P.note||'').trim())L.push(P.note.trim());
+  }
+  L.push('','Split with Split Billy');
+  return L.join('\n')}
 $('copy').addEventListener('click',async()=>{const t=summaryText();try{await navigator.clipboard.writeText(t);$('copied').textContent='Copied — paste it in the group chat.';$('fallback').hidden=true}catch(e){$('fallback').hidden=false;$('fallback').value=t;$('fallback').select();$('copied').textContent='Copy the text below.'}});
-$('newbill').addEventListener('click',()=>{const people=S.people;S=blank();S.people=people;if(thumbURL)URL.revokeObjectURL(thumbURL);thumbURL='';$('scanner').style.backgroundImage='';$('glyph').style.display='';setStatus('');$('manual').hidden=true;$('copied').textContent='';$('fallback').hidden=true;render();$('app').scrollTo(0,0)});
+$('newbill').addEventListener('click',()=>{const people=S.people,pay=S.pay;S=blank();S.people=people;S.pay=pay;if(thumbURL)URL.revokeObjectURL(thumbURL);thumbURL='';$('scanner').style.backgroundImage='';$('glyph').style.display='';setStatus('');$('manual').hidden=true;$('copied').textContent='';$('fallback').hidden=true;render();$('app').scrollTo(0,0)});
 
 /* nav */
 $('steps').addEventListener('click',e=>{const b=e.target.closest('button');if(b)go(+b.dataset.n)});
