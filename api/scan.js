@@ -3,8 +3,12 @@
 // Your GEMINI_API_KEY stays here on the server and is never sent to the browser.
 
 // Models to try in order: if the first is busy or out of free quota, the next one is used.
-const MODELS = (process.env.GEMINI_MODEL || 'gemini-3.8-flash,gemini-3.6-flash,gemini-3.5-flash-lite')
+// Flash-Lite goes first: it thinks the least, so it answers fastest, and reading a receipt doesn't need deep thinking.
+const MODELS = (process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite,gemini-3.6-flash,gemini-3.8-flash')
   .split(',').map(s => s.trim()).filter(Boolean);
+// Lowest thinking level each model accepts (less thinking = much faster answers).
+const THINK = { 'gemini-3.8-flash': 'low' };
+const thinkingFor = m => THINK[m] || 'minimal';
 const DAILY_LIMIT = parseInt(process.env.DAILY_SCAN_LIMIT || '20', 10); // scans per person (IP) per day
 const MAX_BYTES = 4 * 1024 * 1024;
 const TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/heic', 'image/heif'];
@@ -47,19 +51,25 @@ async function overLimit(ip) {
   return n > DAILY_LIMIT;
 }
 
-async function askGemini(model, image, type, ms) {
+async function askGemini(model, image, type, ms, think = true) {
   const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
     method: 'POST',
     headers: { 'x-goog-api-key': process.env.GEMINI_API_KEY, 'Content-Type': 'application/json' },
     body: JSON.stringify({
       contents: [{ role: 'user', parts: [{ inline_data: { mime_type: type, data: image } }, { text: PROMPT }] }],
-      generationConfig: { temperature: 0, responseMimeType: 'application/json' },
+      generationConfig: {
+        temperature: 0,
+        responseMimeType: 'application/json',
+        ...(think ? { thinkingConfig: { thinkingLevel: thinkingFor(model) } } : {}),
+      },
     }),
     signal: AbortSignal.timeout(ms), // never wait forever on one model
   });
   if (!r.ok) {
-    const err = new Error(`Gemini ${model} ${r.status}: ${(await r.text()).slice(0, 300)}`);
+    const body = (await r.text()).slice(0, 400);
+    const err = new Error(`Gemini ${model} ${r.status}: ${body}`);
     err.status = r.status;
+    err.badKey = /api[_ ]?key/i.test(body);
     throw err;
   }
   const data = await r.json();
@@ -79,7 +89,7 @@ export default async function handler(req, res) {
   const ip = (req.headers['x-forwarded-for'] || '').split(',')[0].trim() || 'unknown';
   if (await overLimit(ip)) return res.status(429).json({ error: 'Daily scan limit reached' });
 
-  let lastStatus = 502;
+  let reason = 'error';
   const started = Date.now();
   const BUDGET = 50000; // whole request must finish well inside Vercel's 60s limit
   for (const model of MODELS) {
@@ -87,17 +97,23 @@ export default async function handler(req, res) {
     if (left < 5000) break;
     const t0 = Date.now();
     try {
-      const out = await askGemini(model, image, type, Math.min(25000, left));
+      let out;
+      try {
+        out = await askGemini(model, image, type, Math.min(20000, left));
+      } catch (e) {
+        // a 400 that isn't about the key may mean this model rejects the thinking setting: retry once without it
+        if (e.status === 400 && !e.badKey) out = await askGemini(model, image, type, Math.min(20000, BUDGET - (Date.now() - started)), false);
+        else throw e;
+      }
       console.log(`scan ok: ${model} in ${Date.now() - t0}ms, ${out?.items?.length || 0} items`);
       return res.status(200).json(out);
     } catch (e) {
       const timedOut = e.name === 'TimeoutError' || e.name === 'AbortError';
       console.error(`scan failed: ${model} after ${Date.now() - t0}ms:`, timedOut ? 'timeout' : e.message);
-      lastStatus = timedOut ? 503 : (e.status || 502);
+      if (e.badKey || [401, 403].includes(e.status)) return res.status(500).json({ error: 'API key missing or wrong', reason: 'key' });
+      reason = timedOut ? 'timeout' : e.status === 429 ? 'quota' : 'error';
       // timeout, 429 (free quota used up), 404 (model not available), 5xx: try the next model.
-      // 400/401/403 means a bad or missing API key: stop.
-      if ([400, 401, 403].includes(e.status)) { lastStatus = 500; break; }
     }
   }
-  return res.status(lastStatus === 429 ? 503 : lastStatus).json({ error: 'Could not read the bill' });
+  return res.status(reason === 'error' ? 502 : 503).json({ error: 'Could not read the bill', reason });
 }
