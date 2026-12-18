@@ -47,7 +47,7 @@ async function overLimit(ip) {
   return n > DAILY_LIMIT;
 }
 
-async function askGemini(model, image, type) {
+async function askGemini(model, image, type, ms) {
   const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
     method: 'POST',
     headers: { 'x-goog-api-key': process.env.GEMINI_API_KEY, 'Content-Type': 'application/json' },
@@ -55,6 +55,7 @@ async function askGemini(model, image, type) {
       contents: [{ role: 'user', parts: [{ inline_data: { mime_type: type, data: image } }, { text: PROMPT }] }],
       generationConfig: { temperature: 0, responseMimeType: 'application/json' },
     }),
+    signal: AbortSignal.timeout(ms), // never wait forever on one model
   });
   if (!r.ok) {
     const err = new Error(`Gemini ${model} ${r.status}: ${(await r.text()).slice(0, 300)}`);
@@ -79,15 +80,24 @@ export default async function handler(req, res) {
   if (await overLimit(ip)) return res.status(429).json({ error: 'Daily scan limit reached' });
 
   let lastStatus = 502;
+  const started = Date.now();
+  const BUDGET = 50000; // whole request must finish well inside Vercel's 60s limit
   for (const model of MODELS) {
+    const left = BUDGET - (Date.now() - started);
+    if (left < 5000) break;
+    const t0 = Date.now();
     try {
-      return res.status(200).json(await askGemini(model, image, type));
+      const out = await askGemini(model, image, type, Math.min(25000, left));
+      console.log(`scan ok: ${model} in ${Date.now() - t0}ms, ${out?.items?.length || 0} items`);
+      return res.status(200).json(out);
     } catch (e) {
-      console.error(e.message);
-      lastStatus = e.status || 502;
-      // 429 = free quota used up / busy, 404 = model name not available, 5xx = Google hiccup: try the next model
-      if (![404, 429, 500, 503].includes(e.status) && e.status) break;
+      const timedOut = e.name === 'TimeoutError' || e.name === 'AbortError';
+      console.error(`scan failed: ${model} after ${Date.now() - t0}ms:`, timedOut ? 'timeout' : e.message);
+      lastStatus = timedOut ? 503 : (e.status || 502);
+      // timeout, 429 (free quota used up), 404 (model not available), 5xx: try the next model.
+      // 400/401/403 means a bad or missing API key: stop.
+      if ([400, 401, 403].includes(e.status)) { lastStatus = 500; break; }
     }
   }
-  return res.status(lastStatus === 429 ? 503 : 502).json({ error: 'Could not read the bill' });
+  return res.status(lastStatus === 429 ? 503 : lastStatus).json({ error: 'Could not read the bill' });
 }

@@ -337,7 +337,9 @@ async function scan(file){
     setStatus('Billy is reading your bill…');
     const blob=await shrink(file);
     const b64=await new Promise((ok,no)=>{const fr=new FileReader();fr.onload=()=>ok(String(fr.result).split(',')[1]);fr.onerror=no;fr.readAsDataURL(blob)});
-    const res=await fetch('/api/scan',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({image:b64,type:blob.type||'image/jpeg'})});
+    let res;try{res=await fetch('/api/scan',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({image:b64,type:blob.type||'image/jpeg'}),signal:AbortSignal.timeout?AbortSignal.timeout(65000):undefined})}
+    catch(e){return fail('Billy took too long. Check your connection and try again, or type the bill in.')}
+    if(res.status===500)return fail('Billy isn\u2019t set up yet (API key missing or wrong). Ask the app owner to check it.');
     if(res.status===429)return fail('Daily scan limit reached — try again tomorrow, or type the bill in.');
     if(res.status===503)return fail('Billy is busy right now (free daily quota may be used up). Try again later, or type the bill in.');
     if(res.status===415)return fail('That photo format isn\u2019t supported — try a JPG or PNG.');
