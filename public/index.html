@@ -184,14 +184,16 @@ label.re:focus-within{outline:2px solid var(--blue)}
 #summary{display:grid;gap:10px}
 .card{background:var(--panel);border:1.5px solid var(--line);border-radius:16px;padding:14px 16px}
 .card .top{display:flex;justify-content:space-between;align-items:center;gap:10px}
-.card h3{font-size:19px;display:flex;align-items:center;gap:10px}
-.card h3 span{font-size:30px}
-.card .amt{font-size:24px;color:var(--blue2)}
+.card h3{font-size:19px;display:flex;align-items:center;gap:10px;flex:1;min-width:0}
+.card h3 .ico{font-size:30px;flex:none}
+.card h3 .nmw{display:grid;min-width:0;overflow-wrap:anywhere}
+.card .amt{font-size:20px;color:var(--blue2);white-space:nowrap;flex:none}
 .card ul{margin:10px 0 0;padding:10px 0 0;list-style:none;font-size:14px;color:var(--mute);border-top:1px dashed var(--line)}
 .card li{display:flex;justify-content:space-between;gap:10px}
 .card.un{border-color:var(--hot)}.card.un .amt{color:var(--hot)}
-.big{display:flex;justify-content:space-between;align-items:baseline;padding:16px 18px;border-radius:16px;background:var(--blue);color:#06101f;margin-bottom:12px;font:700 18px "Space Grotesk",sans-serif}
-.big .num{font-size:28px}
+.big{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:4px 12px;padding:16px 18px;border-radius:16px;background:var(--blue);color:#06101f;margin-bottom:12px;font:700 18px "Space Grotesk",sans-serif}
+.big #bigname{min-width:0;overflow-wrap:anywhere}
+.big .num{font-size:24px;white-space:nowrap;margin-left:auto}
 .acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
 #copy{background:var(--blue);border-color:var(--blue);color:#06101f}
 .pay{margin-top:12px;background:var(--panel);border:1.5px solid var(--line);border-radius:16px;padding:0 16px}
@@ -203,7 +205,7 @@ label.re:focus-within{outline:2px solid var(--blue)}
 .pay .f{display:grid;gap:10px;padding-bottom:16px}
 .pay label{display:grid;gap:4px;font-size:13px;color:var(--mute)}
 .pay input,.pay select{border-color:var(--line);background:var(--panel2);color:var(--ink);min-height:44px;padding:0 12px}
-.tagp{font:600 12px Inter,sans-serif;color:var(--ok);margin-left:2px}
+.tagp{font:600 12px Inter,sans-serif;color:var(--ok);margin-top:3px}
 .payto{margin-top:10px;font-size:14px;color:var(--mute)}
 #copied{font-size:14px;color:var(--mute);align-self:center}
 #fallback{width:100%;min-height:150px;font:14px/1.4 "JetBrains Mono",monospace;border-radius:10px;border:1.5px solid var(--line);background:var(--panel2);color:var(--ink);padding:10px;margin-top:10px}
@@ -366,8 +368,8 @@ function renderSummary(){
   const c=calc();
   $('bigname').textContent=S.merchant||'Total';$('bigtot').textContent=fmt(c.grand);
   const payer=S.people.find(p=>p.id===S.pay.to);
-  let h=c.rows.map(r=>`<div class="card"><div class="top"><h3><span>${r.p.icon}</span>${esc(r.p.name)}${payer&&payer.id===r.p.id?'<span class="tagp">paid the bill</span>':''}</h3><span class="amt num">${fmt(r.s+r.e)}</span></div>${r.lines.length?`<ul>${r.lines.map(([n,v])=>`<li><span>${esc(n)}</span><span class="num">${fmt(v)}</span></li>`).join('')}${r.e?`<li><span>Tax & service share</span><span class="num">${fmt(r.e)}</span></li>`:''}</ul>`:''}</div>`).join('');
-  if(c.un)h+=`<div class="card un"><div class="top"><h3>Not claimed yet</h3><span class="amt num">${fmt(c.un)}</span></div><ul><li><span>Go back to Assign to give these items an owner</span></li></ul></div>`;
+  let h=c.rows.map(r=>`<div class="card"><div class="top"><h3><span class="ico">${r.p.icon}</span><span class="nmw">${esc(r.p.name)}${payer&&payer.id===r.p.id?'<small class="tagp">paid the bill</small>':''}</span></h3><span class="amt num">${fmt(r.s+r.e)}</span></div>${r.lines.length?`<ul>${r.lines.map(([n,v])=>`<li><span>${esc(n)}</span><span class="num">${fmt(v)}</span></li>`).join('')}${r.e?`<li><span>Tax & service share</span><span class="num">${fmt(r.e)}</span></li>`:''}</ul>`:''}</div>`).join('');
+  if(c.un)h+=`<div class="card un"><div class="top"><h3><span class="nmw">Not claimed yet</span></h3><span class="amt num">${fmt(c.un)}</span></div><ul><li><span>Go back to Assign to give these items an owner</span></li></ul></div>`;
   if(payer&&c.rows.length>1)h+=`<p class="payto">Everyone else transfers their share to ${payer.icon} ${esc(payer.name)}.</p>`;
   $('summary').innerHTML=h;
   renderPay();
